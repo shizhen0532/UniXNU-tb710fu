@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Check reviewed TB710FU source policy; this is not a hardware qualification."""
 import argparse
 import hashlib
@@ -34,7 +34,7 @@ def main():
     regions = []
     for name, base, size, hob, resource, attributes, kind, arm in re.findall(pattern, text):
         regions.append({'name': name, 'base': int(base, 16), 'size': int(size, 16), 'hob': hob, 'resource': resource, 'attributes': attributes, 'kind': kind, 'arm': arm})
-    require(len(regions) == 46, f'Expected 46 reviewed regions; found {len(regions)}')
+    require(len(regions) == 48, f'Expected 48 reviewed regions; found {len(regions)}')
     require(len({r['name'] for r in regions}) == len(regions), 'Duplicate memory region name')
     for region in regions:
         require(region['size'] > 0 and region['base'] + region['size'] <= 1 << 64, 'Invalid range: ' + region['name'])
@@ -47,7 +47,7 @@ def main():
         'UEFI_FD': (0xA7100000, 0x300000),
         'Display_Demura': (0xA3600000, 0x2B00000),
         'Display_Reserved': (0xD5100000, 0x2B00000),
-        'RAM_High': (0x8C0000000, 0x140000000),
+        'RAM_High': (0x8C0000000, 0x22F600000 if args.ram_gib == 12 else 0x140000000),
     }
     for name, pair in expected.items():
         require((by_name[name]['base'], by_name[name]['size']) == pair, 'Critical region changed: ' + name)
@@ -183,3 +183,4 @@ if __name__ == '__main__':
     except (OSError, KeyError, ValueError) as error:
         print('TB710FU preflight: ' + str(error), file=sys.stderr)
         raise SystemExit(1)
+
