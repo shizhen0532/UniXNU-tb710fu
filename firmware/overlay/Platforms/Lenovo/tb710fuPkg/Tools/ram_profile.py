@@ -4,7 +4,7 @@ import re
 import struct
 import uuid
 
-MID_LENGTHS = {8: (0x2FB00000, 0x09F00000), 12: (0x2F900000, 0x07F00000)}
+MID_LENGTHS = {8: (0x2FB00000, 0x09F00000, 0x140000000), 12: (0x2F900000, 0x07F00000, 0x22F600000)}
 ROW = re.compile(r'\{"([^"]+)",\s*(0x[0-9a-fA-F]+),\s*(0x[0-9a-fA-F]+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+)\}')
 GUID = uuid.UUID('ee4e5898-3914-4259-9d6e-dc7bd79403cf').bytes_le
 
@@ -48,9 +48,9 @@ def map_source(path, ram_gib):
     if len(rows) != text.count('{"') or len({row[0] for row in rows}) != len(rows):
         raise ValueError('Malformed or duplicate memory row')
     regions = {k: (int(a, 16), int(n, 16), *attrs) for k, a, n, *attrs in rows}
-    mid0, mid1 = MID_LENGTHS[ram_gib]
+    mid0, mid1, high = MID_LENGTHS[ram_gib]
     for key, start, length in (('RAM_Mid0', 0x880000000, mid0), ('RAM_Mid1', 0x8B0000000, mid1),
-                               ('RAM_High', 0x8C0000000, 0x140000000)):
+                               ('RAM_High', 0x8C0000000, high)):
         if regions.get(key) != (start, length, 'AddMem', 'SYS_MEM', 'SYS_MEM_CAP', 'Conv', 'WRITE_BACK_XN'):
             raise ValueError(f'{key} differs from the {ram_gib} GiB profile')
     return text
@@ -61,7 +61,7 @@ def verify_maps(data, path, ram_gib):
     if len(data) != 0x300000 or data[40:44] != b'_FVH':
         raise ValueError('Expected a 3 MiB TB710FU FD')
     rows = [(k.encode(), int(a, 16), int(n, 16)) for k, a, n, *_ in ROW.findall(map_source(path, ram_gib))]
-    if len(rows) != 46:
+    if len(rows) != 48:
         raise ValueError('Wrong board table length')
     anchor = struct.pack('<32s', b'RAM_Mid0')
     back = next(i for i, row in enumerate(rows) if row[0] == b'RAM_Mid0') * 72
